@@ -28,6 +28,10 @@ alternate screen, so native scrollback (and touch-scroll) can't work. Ruled out.
 
 ## Why ccmux, not abduco
 
+> Correction (2026-12-25): the "byte relay makes Claude go fullscreen" explanation below looks
+> wrong. abduco's own client emits `ESC[?1049h`, even around a plain `echo`, and Claude stays
+> classic through podman's socket relay. ccmux still works; it just isn't needed for that reason.
+
 We started on **abduco** — a transparent detach/reattach shim with no alt-screen of its
 own. It was the right idea, but it stopped working once Claude Code's **fullscreen
 renderer** rolled out to this account: under abduco, Claude switched to its
@@ -118,6 +122,8 @@ always means opencode session 2 and never collides with `cc 2`.
 | `ccls`          | List sessions for the **current** project |
 | `oc`, `oc N`, `oc N --flag …` | Same as `cc`, but runs **opencode** (`oc-…` sessions) |
 | `ccall`         | List **all** cc-*/oc-* sessions across projects (TOOL column shows which) |
+| `ccb`, `ccb N`, … | Same as `cc`, but isolated: a **microVM** that sees only the current folder; see `README-ccb.md` |
+| `ocb`, `ocb N`, … | Same as `oc`, isolated like `ccb`; Claude API only, login kept outside the box |
 | `ccnote N text` | Annotate session N (shown by `ccls`/`ccall`) — tag it *after* its purpose emerges |
 | `ocnote N text` | Same, for opencode session N |
 

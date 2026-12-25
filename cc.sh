@@ -11,8 +11,11 @@
 #   cc        -> new agent at the lowest unused index in this dir
 #   cc N      -> attach-or-create agent N here (reattach after a crash)
 #   oc, oc N  -> same, for opencode (session name prefix oc- instead of cc-)
+#   ccb, ccb N -> cc, but isolated: a microVM that sees only this folder (README-ccb.md)
+#   ocb, ocb N -> oc, isolated the same way; Claude API only, through a login kept outside the box
+#   ccb|ocb rm|log|note N, ccb|ocb ls|build|help, ocb login|logout -> manage boxes
 #   ccls      -> list sessions for the current project
-#   ccall     -> list all cc-*/oc-* sessions
+#   ccall     -> list all cc-*/ccb-*/oc-*/ocb-* sessions
 #   ccnote N txt -> annotate session N (shown in listings); ocnote N txt for opencode
 #
 # Detach (leave Claude running): Ctrl-\     Command run per session: $CC_CMD (default: claude).
@@ -47,8 +50,9 @@ _cc_launch(){
   printf '\033]0;%s\007' "$label"   # label the tab: ~/path#idx (oc: "oc ~/path#idx")
   local iso=()
   [[ $cmd == claude && ${CC_ISOLATE:-ask} != 0 ]] && iso=(--settings "$(_cc_isolate_settings)")
+  [[ $tool == [co]cb ]] && iso=(run)
   # Stop Claude from overwriting the tab title with its own.
-  CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1 $CCMUX run "${prefix}${idx}" "$cmd" "${iso[@]}" "$@"
+  CC_SESSION="${prefix}${idx}" CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1 $CCMUX run "${prefix}${idx}" "$cmd" "${iso[@]}" "$@"
 }
 
 # cc [index] [extra args for $CC_CMD ...]   — Claude Code (or $CC_CMD)
@@ -56,6 +60,24 @@ cc(){ _cc_launch cc "$CC_CMD" "$@"; }
 
 # oc [index] [extra args for $OC_CMD ...]   — opencode (or $OC_CMD)
 oc(){ _cc_launch oc "$OC_CMD" "$@"; }
+
+# ccb [index] [claude args ...] — cc in a microVM that sees only this folder (README-ccb.md)
+# ocb [index] [opencode args ...] — the same for oc
+# ccb|ocb rm|log|note N | ccb|ocb ls|build|help | ocb login|logout
+ccb(){ _cc_box ccb "$@"; }
+ocb(){ _cc_box ocb "$@"; }
+_cc_box(){
+  local tool="$1" py="$_cc_dir/box/ccb.py"; shift
+  case "$tool ${1:-}" in
+    *" ls"|*" build"|"ocb login"|"ocb logout") python3 "$py" "$1" ;;
+    *" help"|*" -h"|*" --help") python3 "$py" help ;;
+    *" note") shift; _cc_note "$tool" "$@" ;;
+    *" rm"|*" log")
+      [[ ${2:-} =~ ^[0-9]+$ ]] || { echo "usage: $tool $1 N [folder]" >&2; return 2; }
+      python3 "$py" "$1" "$tool-${PWD##*/}-$(_cc_hash)-$2" "${@:3:1}" ;;
+    *) python3 "$py" check "$tool" && _cc_launch "$tool" "$py" "$@" ;;
+  esac
+}
 
 # Hooks that stop a session messaging peer sessions (other terminals); see cc-isolate.py.
 # CC_ISOLATE=ask (default) prompts, =deny refuses, =0 disables. Read at session start.
@@ -73,7 +95,7 @@ _cc_fmt(){
   local notes="$HOME/.config/cc/notes"
   $CCMUX list 2>/dev/null \
   | while IFS=$'\t' read -r state created name; do
-      [[ $name =~ ^(cc|oc)-(.+)-[0-9a-f]{6}-([0-9]+)$ ]] || continue
+      [[ $name =~ ^(cc|ccb|oc|ocb)-(.+)-[0-9a-f]{6}-([0-9]+)$ ]] || continue
       local tool="${BASH_REMATCH[1]}" proj="${BASH_REMATCH[2]}" idx="${BASH_REMATCH[3]}" note=""
       [[ -f $notes ]] && note="$(grep -F "$name"$'\t' "$notes" | tail -1 | cut -f2-)"
       printf '  #%-3s %-4s %-9s %-18s %-19s %s\n' "$idx" "$tool" "$state" "$proj" "$created" "$note"

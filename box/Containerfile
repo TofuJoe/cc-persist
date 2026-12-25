@@ -1,0 +1,7 @@
+# ccb box image: the tools Claude has inside the VM. Add packages here, then `ccb build`.
+FROM registry.fedoraproject.org/fedora:44
+RUN dnf -y install --setopt=install_weak_deps=False \
+      git-core python3 python3-pip nodejs npm gcc make \
+      ripgrep jq diffutils findutils patch procps-ng which less \
+      qemu-system-x86-core qemu-system-aarch64-core qemu-img seabios-bin \
+    && dnf clean all
